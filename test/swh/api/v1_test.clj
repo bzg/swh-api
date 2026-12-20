@@ -329,8 +329,12 @@
         (is (= 1000 (count (:partial (meta (ex-data e))))))))
     (testing "an answer that does not match the SWHIDs is an error"
       (is (caught (api/whereare [cnt dir] {:request (fn [_] (json-response [found]))})))
-      (is (= "/provenance/whereare/"
-             (:path (ex-data (caught (api/whereare [cnt] {:request (fn [_] (json-response ["x"]))})))))))))
+      (is (caught (api/whereare [cnt] {:request (fn [_] (json-response {:a 1}))}))))
+    (testing "an answer that is no SWHID is none, and the others are kept"
+      (doseq [bad ["x" 1 (str cnt ";origin=https://example.org/a b")]]
+        (is (= {cnt nil dir found}
+               (api/whereare [cnt dir] {:request (fn [_] (json-response [bad found]))}))
+            (str bad))))))
 
 ;; The one pure part the tests through :request do not cover.
 (deftest path-encode-test

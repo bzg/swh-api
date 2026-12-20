@@ -229,19 +229,24 @@
 
 (defn- add-whereare
   "`acc` with the answer of /provenance/whereare/ `resp`, in the order
-  of the SWHIDs of `batch`, and the metadata (rate limit) of `resp`."
+  of the SWHIDs of `batch`, and the metadata (rate limit) of `resp`.
+  An answer that is no SWHID counts as none, where `whereis` throws:
+  one of them must not cost the others of its batch, time after time."
   [acc batch resp]
   (when-not (and (vector? resp) (= (count batch) (count resp)))
     (throw (ex-info "SWH API answered /provenance/whereare/ with no matching JSON array"
                     {:path "/provenance/whereare/" :body resp})))
-  (-> (into acc (map vector batch (map #(provenance "/provenance/whereare/" %) resp)))
+  (-> (into acc (map vector batch
+                     (map #(try (provenance "/provenance/whereare/" %)
+                                (catch clojure.lang.ExceptionInfo _ nil))
+                          resp)))
       (vary-meta merge (meta resp))))
 
 (defn whereare
   "`whereis` for all of `swhids` (strings or SWHID maps) at once:
   {core-swhid-string qualified-swhid-string-or-nil}. Batches requests
   by 1000; the :rate-limit metadata and the :partial results of a
-  failure are as in `known`."
+  failure are as in `known`. An answer that is no SWHID is nil."
   ([swhids] (whereare swhids nil))
   ([swhids opts]
    (post-batches "/provenance/whereare/" whereare-batch-size add-whereare opts swhids)))
